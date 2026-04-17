@@ -1,0 +1,130 @@
+#include <iostream>
+#include <vector>
+#include <ctime>
+#include <windows.h>
+
+using namespace std;
+
+// --- AJUSTES DE DISEÑO ---
+#define SIM_SPEED 80
+#define CH_VIVO (char)254  // Un cuadrado pequeño centrado
+#define CH_MUERTO ' '      // Espacio vacío
+#define BORDE (char)178    // Bloque de textura para el marco
+
+// Estructura para organizar la simulación
+struct Simulador {
+    int dim;
+    int genActual;
+    vector<vector<int>> malla;
+};
+
+void ocultarCursor() {
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    CONSOLE_CURSOR_INFO cursorInfo;
+    GetConsoleCursorInfo(out, &cursorInfo);
+    cursorInfo.bVisible = false;
+    SetConsoleCursorInfo(out, &cursorInfo);
+}
+
+void limpiarPantalla() {
+    COORD cursorPosition;
+    cursorPosition.X = 0;
+    cursorPosition.Y = 0;
+    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), cursorPosition);
+}
+
+void inicializar(Simulador &s) {
+    srand(time(NULL));
+    s.malla.assign(s.dim, vector<int>(s.dim));
+    for (int i = 0; i < s.dim; i++) {
+        for (int j = 0; j < s.dim; j++) {
+            // 25% de probabilidad de vida inicial
+            s.malla[i][j] = (rand() % 4 == 0) ? 1 : 0;
+        }
+    }
+}
+
+int contarVecinos(const Simulador &s, int y, int x) {
+    int total = 0;
+    for (int i = -1; i <= 1; i++) {
+        for (int j = -1; j <= 1; j++) {
+            if (i == 0 && j == 0) continue;
+
+            int py = y + i;
+            int px = x + j;
+
+            // BORDES ESTÁTICOS: Verificamos límites estrictos
+            if (py >= 0 && py < s.dim && px >= 0 && px < s.dim) {
+                if (s.malla[py][px] == 1) total++;
+            }
+        }
+    }
+    return total;
+}
+
+void actualizar(Simulador &s) {
+    vector<vector<int>> nuevaMalla = s.malla;
+
+    for (int i = 0; i < s.dim; i++) {
+        for (int j = 0; j < s.dim; j++) {
+            int vecinos = contarVecinos(s, i, j);
+
+            if (s.malla[i][j] == 1) {
+                // Reglas estándar de Conway
+                nuevaMalla[i][j] = (vecinos == 2 || vecinos == 3) ? 1 : 0;
+            } else {
+                nuevaMalla[i][j] = (vecinos == 3) ? 1 : 0;
+            }
+        }
+    }
+    s.malla = nuevaMalla;
+}
+
+void mostrar(const Simulador &s) {
+    limpiarPantalla();
+    cout << " [NUMERO DE GENERACIONES: " << s.genActual << endl;
+
+    // Marco Superior
+    for (int i = 0; i < s.dim + 2; i++) cout << BORDE;
+    cout << endl;
+
+    for (int i = 0; i < s.dim; i++) {
+        cout << BORDE; // Borde Izquierdo
+        for (int j = 0; j < s.dim; j++) {
+            if (s.malla[i][j] == 1) cout << CH_VIVO;
+            else cout << CH_MUERTO;
+        }
+        cout << BORDE << endl; // Borde Derecho
+    }
+
+    // Marco Inferior
+    for (int i = 0; i < s.dim + 2; i++) cout << BORDE;
+    cout << "\n TERMINADO..." << endl;
+}
+
+int main() {
+    system("color 0E"); // Amarillo terminal
+    ocultarCursor();
+
+    Simulador sim;
+    sim.genActual = 0;
+
+    cout << " > Ingrese escala del sistema: ";
+    cin >> sim.dim;
+    int maxPasos;
+    cout << " > Ingrese ciclos de vida: ";
+    cin >> maxPasos;
+
+    inicializar(sim);
+    system("cls");
+
+    while (sim.genActual < maxPasos) {
+        sim.genActual++;
+        mostrar(sim);
+        actualizar(sim);
+        Sleep(SIM_SPEED);
+    }
+
+    cout << "\nPROCESO FINALIZADO.." << endl;
+    return 0;
+}
